@@ -10,6 +10,10 @@ Part₂ ← (
   ÷₂/+≡/× ˜∊
 )
 # it turns out using the mask instead of checking membership in the indices is a whole lot faster
-Part₂ ← ÷₂/+ ≡/×⬚0⊡ ⊸(⍜⍉(+⊸(¤⍜⊢¯⇌/-)) ⧅₂< ⊚)
+Part₂ ← ÷₂/+ ≡/× ⬚0⊡ ⊸(⍜⍉(+⊸(¤⍜⊢¯⇌/-)) ⧅₂< ⊚)
+Part₂ ← /+ ≡/× ⬚0⊡ ⊸(
+  ▽⊸(×⊓/>/≥≡°⊟⍉) ⧅₂< ⊚
+  ⍜⍉(+⊸(¤⍜⊢¯⇌/-))
+)
 
 ⊃Part₁ Part₂ Parse Input
