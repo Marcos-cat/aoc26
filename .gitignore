@@ -3,3 +3,5 @@ clone/
 solution
 *.hi
 *.o
+target/
+Cargo.*
