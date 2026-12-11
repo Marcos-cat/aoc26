@@ -1,20 +1,18 @@
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 enum Cond {
     Less(i64),
     Greater(i64),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 enum Op {
-    /// acc + x
     Add(i64),
-    /// x - acc
     Sub(i64),
 }
 
 #[derive(Debug)]
 struct Instr {
-    cond: Option<Cond>,
+    cond: Cond,
     op: Op,
 }
 
@@ -37,9 +35,9 @@ fn parse_cond(cond: &str) -> Cond {
 
 fn parse_line(line: &str) -> Instr {
     let (rest, cond) = if let Some((rest, cond)) = line.split_once(" if acc ") {
-        (rest, Some(parse_cond(cond)))
+        (rest, parse_cond(cond))
     } else {
-        (line, None)
+        (line, Cond::Less(i64::MAX))
     };
 
     let rest = rest.strip_prefix("acc = ").unwrap();
@@ -49,45 +47,21 @@ fn parse_line(line: &str) -> Instr {
 
     Instr {
         op: add.or(sub).unwrap(),
-        cond: cond,
+        cond,
     }
 }
 
-fn un_less(range: &Range, n: i64) -> Option<Range> {
-    if range.max < n {
-        Some(*range)
-    } else if range.min < n {
-        Some(Range::new(range.min, n - 1))
-    } else {
-        None
-    }
+fn un_less(range: &Range, n: i64) -> Range {
+    if range.max < n { *range } else { Range::new(range.min, n - 1) }
 }
-fn un_greater(range: &Range, n: i64) -> Option<Range> {
-    if range.min > n {
-        Some(*range)
-    } else if range.max > n {
-        Some(Range::new(n + 1, range.max))
-    } else {
-        None
-    }
+fn un_greater(range: &Range, n: i64) -> Range {
+    if range.min > n { *range } else { Range::new(n + 1, range.max) }
 }
-fn pass_less(range: &Range, n: i64) -> Option<Range> {
-    if range.min >= n {
-        Some(*range)
-    } else if range.max >= n {
-        Some(Range::new(n, range.max))
-    } else {
-        None
-    }
+fn pass_less(range: &Range, n: i64) -> Range {
+    if range.min >= n { *range } else { Range::new(n, range.max) }
 }
-fn pass_greater(range: &Range, n: i64) -> Option<Range> {
-    if range.max <= n {
-        Some(*range)
-    } else if range.min <= n {
-        Some(Range::new(range.min, n))
-    } else {
-        None
-    }
+fn pass_greater(range: &Range, n: i64) -> Range {
+    if range.max <= n { *range } else { Range::new(range.min, n) }
 }
 
 fn un_op(op: &Op, range: &Range) -> Range {
@@ -106,26 +80,27 @@ fn main() {
         let mut un_ranges: Vec<Range> = ranges
             .iter()
             .map(|range| un_op(&instr.op, range))
-            .flat_map(|range| match instr.cond {
-                Some(Cond::Less(n)) => un_less(&range, n),
-                Some(Cond::Greater(n)) => un_greater(&range, n),
-                None => Some(range),
+            .map(|range| match instr.cond {
+                Cond::Less(n) => un_less(&range, n),
+                Cond::Greater(n) => un_greater(&range, n),
             })
             .collect();
         let mut pass_ranges: Vec<Range> = ranges
             .iter()
-            .flat_map(|range| match instr.cond {
-                Some(Cond::Less(n)) => pass_less(range, n),
-                Some(Cond::Greater(n)) => pass_greater(range, n),
-                None => None,
+            .map(|range| match instr.cond {
+                Cond::Less(n) => pass_less(range, n),
+                Cond::Greater(n) => pass_greater(range, n),
             })
             .collect();
 
         pass_ranges.append(&mut un_ranges);
 
-        ranges = pass_ranges;
+        ranges = pass_ranges
+            .into_iter()
+            .filter(|range| range.min <= range.max)
+            .collect();
 
-        ranges.sort_by(|a, b| a.min.cmp(&b.min));
+        ranges.sort_by_key(|a| a.min);
 
         let mut collasped = vec![*ranges.first().unwrap()];
         for range in ranges {
