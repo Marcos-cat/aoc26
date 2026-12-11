@@ -4,7 +4,7 @@ enum Cond {
     Greater(i64),
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum Op {
     /// acc + x
     Add(i64),
@@ -22,6 +22,10 @@ struct Instr {
 struct Range {
     min: i64,
     max: i64,
+}
+
+impl Range {
+    fn new(min: i64, max: i64) -> Self { Self { min, max } }
 }
 
 fn parse_cond(cond: &str) -> Cond {
@@ -49,88 +53,77 @@ fn parse_line(line: &str) -> Instr {
     }
 }
 
+fn un_less(range: &Range, n: i64) -> Option<Range> {
+    if range.max < n {
+        Some(*range)
+    } else if range.min < n {
+        Some(Range::new(range.min, n - 1))
+    } else {
+        None
+    }
+}
+fn un_greater(range: &Range, n: i64) -> Option<Range> {
+    if range.min > n {
+        Some(*range)
+    } else if range.max > n {
+        Some(Range::new(n + 1, range.max))
+    } else {
+        None
+    }
+}
+fn pass_less(range: &Range, n: i64) -> Option<Range> {
+    if range.min >= n {
+        Some(*range)
+    } else if range.max >= n {
+        Some(Range::new(n, range.max))
+    } else {
+        None
+    }
+}
+fn pass_greater(range: &Range, n: i64) -> Option<Range> {
+    if range.max <= n {
+        Some(*range)
+    } else if range.min <= n {
+        Some(Range::new(range.min, n))
+    } else {
+        None
+    }
+}
+
+fn un_op(op: &Op, range: &Range) -> Range {
+    match op {
+        Op::Add(n) => Range::new(range.min - n, range.max - n),
+        Op::Sub(n) => Range::new(n - range.max, n - range.min),
+    }
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let instrs: Vec<Instr> = input.lines().map(parse_line).rev().collect();
-    let mut ranges = vec![Range {
-        min: 2026,
-        max: 2026,
-    }];
+    let mut ranges = vec![Range::new(2026, 2026)];
 
     for instr in &instrs {
-        let mut new_ranges: Vec<Range> = ranges
+        let mut un_ranges: Vec<Range> = ranges
             .iter()
-            .map(|range| match instr.op {
-                Op::Add(n) => Range {
-                    min: range.min - n,
-                    max: range.max - n,
-                },
-                Op::Sub(n) => Range {
-                    min: n - range.max,
-                    max: n - range.min,
-                },
-            })
+            .map(|range| un_op(&instr.op, range))
             .flat_map(|range| match instr.cond {
-                Some(Cond::Less(n)) => {
-                    if range.max < n {
-                        Some(range)
-                    } else if range.min < n {
-                        Some(Range {
-                            min: range.min,
-                            max: n - 1,
-                        })
-                    } else {
-                        None
-                    }
-                }
-                Some(Cond::Greater(n)) => {
-                    if range.min > n {
-                        Some(range)
-                    } else if range.max > n {
-                        Some(Range {
-                            min: n + 1,
-                            max: range.max,
-                        })
-                    } else {
-                        None
-                    }
-                }
+                Some(Cond::Less(n)) => un_less(&range, n),
+                Some(Cond::Greater(n)) => un_greater(&range, n),
                 None => Some(range),
             })
             .collect();
-        ranges = ranges
-            .clone()
+        let mut pass_ranges: Vec<Range> = ranges
             .iter()
             .flat_map(|range| match instr.cond {
-                Some(Cond::Less(n)) => {
-                    if range.min >= n {
-                        Some(*range)
-                    } else if range.max >= n {
-                        Some(Range {
-                            min: n,
-                            max: range.max,
-                        })
-                    } else {
-                        None
-                    }
-                }
-                Some(Cond::Greater(n)) => {
-                    if range.max <= n {
-                        Some(*range)
-                    } else if range.min <= n {
-                        Some(Range {
-                            min: range.min,
-                            max: n,
-                        })
-                    } else {
-                        None
-                    }
-                }
+                Some(Cond::Less(n)) => pass_less(range, n),
+                Some(Cond::Greater(n)) => pass_greater(range, n),
                 None => None,
             })
             .collect();
 
-        ranges.append(&mut new_ranges);
+        pass_ranges.append(&mut un_ranges);
+
+        ranges = pass_ranges;
 
         ranges.sort_by(|a, b| a.min.cmp(&b.min));
 
